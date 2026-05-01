@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>ATLAS Financeiro</title>
+<style>
+:root{
+  --bg:#020617; --panel:#0f172acc; --line:#22d3ee55; --glow:#22d3ee;
+  --text:#e2e8f0; --muted:#94a3b8;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#020617;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}
+.app{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:14px}
+.phone{width:390px;min-height:780px;border:1px solid var(--line);border-radius:36px;background:
+radial-gradient(circle at top,#1e90ff55,transparent 35%),
+radial-gradient(circle at bottom,#00ffff22,transparent 35%),
+linear-gradient(#0f172a,#020617,#000);
+box-shadow:0 0 40px #0891b255;overflow:hidden;padding:22px;position:relative}
+.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+.kicker{font-size:11px;letter-spacing:.35em;color:#67e8f9}
+h1{font-size:25px;margin:4px 0 0}
+button{font:inherit;color:inherit}
+.back,.menuBtn,.tab,.slot{border:1px solid #22d3ee33;background:#08334455;border-radius:18px;padding:13px;cursor:pointer}
+.back:active,.menuBtn:active,.tab:active,.slot:active{transform:scale(.98)}
+.menuBtn{width:100%;text-align:left;margin-bottom:12px;display:flex;gap:12px;align-items:center}
+.icon{width:38px;height:38px;border-radius:14px;background:#22d3ee22;display:flex;align-items:center;justify-content:center;color:#67e8f9}
+.title{font-weight:700}.sub{font-size:12px;color:var(--muted);margin-top:2px}
+.panel{border:1px solid #22d3ee44;background:var(--panel);border-radius:22px;padding:16px;margin-bottom:14px;backdrop-filter:blur(10px)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.tab{font-size:14px;text-align:center}.tab.active{background:#155e75aa;border-color:#67e8f9}
+.list{max-height:520px;overflow:auto;padding-right:2px}
+.row{display:grid;grid-template-columns:1fr 95px;gap:8px;align-items:center;border:1px solid #22d3ee22;background:#0005;border-radius:14px;padding:10px;margin-bottom:8px}
+input{width:100%;background:transparent;border:0;outline:0;color:var(--text);font-size:15px}
+input[type=number]{text-align:right}
+.slot{width:100%;border-style:dashed;color:#67e8f9;background:#0002}
+.total{margin-top:14px;border:1px solid #22d3ee55;background:#08334477;border-radius:18px;padding:15px;display:flex;justify-content:space-between}
+.line{display:flex;justify-content:space-between;border-bottom:1px solid #22d3ee22;padding:14px 0}
+.positive{color:#86efac}.negative{color:#fca5a5}
+</style>
+</head>
+<body>
+<div class="app"><main class="phone" id="app"></main></div>
+<script>
+const KEY="atlas_financeiro_v1";
+const initial={
+ entradas:[["Salário / Loja",0],["Comissão",0],["Tatuagem",0],["Extras",0]],
+ fixas:[["Aluguel",0],["Pensão",0],["Parcela do carro",0],["Internet / Celular / TV",0],["Luz",0],["Água",0],["Material escolar",0],["Período integral Jade",0],["Academia",0],["Spotify",0]],
+ compras:[["Arroz",0],["Frango",0],["Areia dos gatos",0]],
+ variaveis:[["Gasolina",0],["Lazer",0],["Alimentação fora",0]],
+ planejamento:[["Máquina de tattoo",0],["Materiais de arte",0],["Manutenção preventiva",0]]
+};
+let state=JSON.parse(localStorage.getItem(KEY)||"null")||initial;
+let screen="menu", saida="fixas";
+const app=document.getElementById("app");
+function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+function brl(v){return Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}
+function sum(k){return state[k].reduce((s,i)=>s+Number(i[1]||0),0)}
+function totals(){let entradas=sum("entradas"), fixas=sum("fixas"), compras=sum("compras"), variaveis=sum("variaveis"), saidas=fixas+compras+variaveis, planejamento=sum("planejamento"); return {entradas,fixas,compras,variaveis,saidas,planejamento,saldo:entradas-saidas}}
+function header(title,back){return `<div class="header"><div><div class="kicker">ATLAS</div><h1>${title}</h1></div>${back?`<button class="back" onclick="go('${back}')">←</button>`:""}</div>`}
+function go(s){screen=s;render()}
+function btn(icon,title,sub,action){return `<button class="menuBtn" onclick="${action}"><div class="icon">${icon}</div><div><div class="title">${title}</div><div class="sub">${sub}</div></div></button>`}
+function list(key,total){
+ return `<div class="list">${state[key].map((it,i)=>`<div class="row"><input value="${it[0]}" placeholder="Novo item..." oninput="edit('${key}',${i},0,this.value)"><input type="number" value="${it[1]||""}" placeholder="R$" oninput="edit('${key}',${i},1,this.value)"></div>`).join("")}<button class="slot" onclick="add('${key}')">＋ Novo slot</button></div><div class="total"><span>Total</span><b>${brl(total)}</b></div>`
+}
+function edit(k,i,f,v){state[k][i][f]= f===1 ? Number(v) : v; save(); if(f===1) render(false)}
+function add(k){state[k].push(["",0]); save(); render()}
+function render(full=true){
+ const t=totals();
+ if(screen==="menu") app.innerHTML=header("Menu Principal")+`<div class="panel">`+
+ btn("💰","Financeiro","Entradas, saídas, planejamento e resumo","go('financeiro')")+
+ btn("🏋️","Saúde / Corpo","Dieta e estoque — futuro","")+
+ btn("🎨","Projetos","Arte, tatuagem e YouTube — futuro","")+
+ `</div>`;
+ if(screen==="financeiro") app.innerHTML=header("Financeiro","menu")+`<div class="panel">`+
+ btn("📈","Entradas",`Total atual: ${brl(t.entradas)}`,"go('entradas')")+
+ btn("💸","Saídas",`Total atual: ${brl(t.saidas)}`,"go('saidas')")+
+ btn("🛠️","Planejamento","Materiais, manutenção e melhorias","go('planejamento')")+
+ btn("📊","Resumo",`Saldo: ${brl(t.saldo)}`,"go('resumo')")+
+ `</div>`;
+ if(screen==="entradas") app.innerHTML=header("Entradas","financeiro")+`<div class="panel">${list("entradas",t.entradas)}</div>`;
+ if(screen==="planejamento") app.innerHTML=header("Planejamento","financeiro")+`<div class="panel">${list("planejamento",t.planejamento)}</div>`;
+ if(screen==="saidas"){
+  const key=saida, label={fixas:"Fixas",compras:"Compras",variaveis:"Outras"}[key];
+  app.innerHTML=header("Saídas","financeiro")+`<div class="tabs">${["fixas","compras","variaveis"].map(k=>`<button class="tab ${saida===k?"active":""}" onclick="saida='${k}';render()">${{fixas:"Fixas",compras:"Compras",variaveis:"Outras"}[k]}</button>`).join("")}</div><div class="panel"><div class="sub" style="margin-bottom:10px">${label}</div>${list(key,t[key])}</div>`;
+ }
+ if(screen==="resumo") app.innerHTML=header("Resumo","financeiro")+`<div class="panel">
+ <div class="line"><span>Entradas</span><b>${brl(t.entradas)}</b></div>
+ <div class="line"><span>Saídas</span><b>${brl(t.saidas)}</b></div>
+ <div class="line"><span>Planejamento</span><b>${brl(t.planejamento)}</b></div>
+ <div class="total"><span>Saldo</span><b class="${t.saldo>=0?'positive':'negative'}">${brl(t.saldo)}</b></div>
+ </div>`;
+}
+render();
+</script>
+</body>
+</html>
